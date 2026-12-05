@@ -11,6 +11,7 @@ namespace DriverPilot.Services
         public bool MinimizeToTray { get; set; } = true;
         public bool Notify { get; set; } = true;
         public int CheckIntervalHours { get; set; } = 6;
+        public string Theme { get; set; } = "Dark";
         public DateTime? LastCheck { get; set; }
         public List<string> KnownUpdateIds { get; set; } = new();
 

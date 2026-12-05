@@ -19,14 +19,17 @@ namespace DriverPilot
 
             if (!acquired)
             {
-                MessageBox.Show("DriverPilot is already running — look for it in the system tray.", "DriverPilot");
+                MessageBox.Show("DriverPilot is already running. Look for it in the system tray.", "DriverPilot");
                 Shutdown();
                 return;
             }
 
-            var window = new MainWindow(startMinimized: e.Args.Contains("--minimized"),
-                                        scanOnStart: elevatedRelaunch);
-            if (!e.Args.Contains("--minimized")) window.Show();
+            int pageArg = Array.IndexOf(e.Args, "--page");
+            string? page = pageArg >= 0 && pageArg + 1 < e.Args.Length ? e.Args[pageArg + 1] : null;
+            bool minimized = e.Args.Contains("--minimized");
+
+            var window = new MainWindow(minimized, elevatedRelaunch, page);
+            if (!minimized) window.Show();
         }
 
         protected override void OnExit(ExitEventArgs e)
