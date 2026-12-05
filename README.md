@@ -27,9 +27,32 @@ Every tweak saves your original settings before it changes anything, so switchin
 
 ## Download
 
-Grab `DriverPilot.exe` from the [Releases](https://github.com/Vavoss123/DriverPilot/releases) page. It's a single file and doesn't need anything installed.
+Grab it from the [Releases](https://github.com/Vavoss123/DriverPilot/releases) page. It's a single file and doesn't need anything installed.
+
+- `DriverPilot.exe` for pretty much every PC (64-bit Intel/AMD)
+- `DriverPilot-arm64.exe` for ARM laptops (Snapdragon / Copilot+ PCs)
+- `DriverPilot-x86.exe` for old 32-bit Windows 10
+
+Not sure? Settings → System → About → "System type" tells you.
 
 Windows will probably show a blue "Windows protected your PC" screen the first time since the exe isn't signed. Click **More info → Run anyway**.
+
+## Will it run on my PC?
+
+| | |
+|---|---|
+| Windows 11 | Yes |
+| Windows 10 (version 1607 or newer) | Yes. Windows 11-only tweaks are hidden, and there's a Windows 10 one for the taskbar news feed instead |
+| Windows 10 in S mode | No, S mode only runs Store apps |
+| Windows 7 / 8 / 8.1 | No, .NET 8 doesn't support them |
+| Work or school PCs | Maybe. A lot of them block unsigned apps, and driver updates may be managed by IT |
+
+Things that can differ from PC to PC:
+
+- **Antivirus** might be suspicious of an unsigned app that changes settings and closes programs. It's a false alarm, but some will quarantine it.
+- **System Restore** is turned off on some PCs. If DriverPilot can't make a restore point before installing drivers it tells you and asks before going ahead.
+- **Driver updates** only show what Windows Update has for your hardware. If your PC gets updates from a company server, there might be nothing listed.
+- Anything that needs admin won't work on an account that isn't an administrator, unless someone types in an admin password when Windows asks.
 
 ## Building it yourself
 
@@ -38,14 +61,22 @@ You need Windows 10/11 and the [.NET 8 SDK](https://dotnet.microsoft.com/downloa
 ```
 git clone https://github.com/Vavoss123/DriverPilot.git
 cd DriverPilot
-dotnet run
+dotnet run --project src/DriverPilot
 ```
 
-To build the single-file exe:
+Run the tests (the one that talks to Windows Update is slow, so you can skip it):
 
 ```
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
+dotnet test --filter "Category!=Online"
 ```
+
+To build the single-file exe (swap `win-x64` for `win-arm64` or `win-x86` for the other versions):
+
+```
+dotnet publish src/DriverPilot -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
+```
+
+The code is split into `Core` (registry, user/elevation and process helpers), `Services` (one per feature, no UI code) and the window, which is split into one file per page.
 
 ## Good to know
 
@@ -53,7 +84,8 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - Some tweaks (file extensions, Bing, right-click menu) need Explorer restarted to show up. There's a button for that on the Tweaks tab.
 - Ultimate Performance is great on a desktop but eats battery on a laptop.
 - Turning off hibernation also turns off Fast Startup.
-- Settings and tweak backups live in `%AppData%\DriverPilot`.
+- Settings and tweak backups live in `%AppData%\DriverPilot`. If something goes wrong, details end up in `error.log` in the same folder.
+- If you run it as a different admin account (the "type an admin password" kind of UAC prompt), it still changes things for your account, not the admin's.
 
 ## Built with
 

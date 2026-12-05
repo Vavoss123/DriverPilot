@@ -24,16 +24,17 @@ namespace DriverPilot.Services
     /// <summary>Finds apps running in your session and closes the ones you pick.</summary>
     public static class ProcessService
     {
-        // Windows itself, security software and the desktop shell. Never offered for closing.
+        // Windows itself, security software and the desktop shell. Never listed and never closed.
         private static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase)
         {
-            "system", "idle", "registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "svchost",
-            "dwm", "explorer", "fontdrvhost", "sihost", "ctfmon", "runtimebroker", "taskhostw", "dllhost", "conhost",
-            "startmenuexperiencehost", "shellexperiencehost", "shellhost", "textinputhost", "searchhost", "searchapp",
-            "searchindexer", "lockapp", "applicationframehost", "securityhealthsystray", "securityhealthservice",
-            "msmpeng", "nissrv", "smartscreen", "audiodg", "wudfhost", "useroobebroker", "memory compression",
-            "systemsettingsbroker", "dataexchangehost", "backgroundtaskhost", "crossdeviceresume", "widgetboard",
-            "msedgewebview2", "driverpilot",
+            "system", "idle", "registry", "secure system", "memory compression", "smss", "csrss", "wininit", "winlogon",
+            "services", "lsass", "lsaiso", "svchost", "dwm", "explorer", "fontdrvhost", "sihost", "ctfmon", "runtimebroker",
+            "taskhostw", "dllhost", "conhost", "logonui", "userinit", "startmenuexperiencehost", "shellexperiencehost",
+            "shellhost", "textinputhost", "searchhost", "searchapp", "searchindexer", "searchprotocolhost", "lockapp",
+            "applicationframehost", "securityhealthsystray", "securityhealthservice", "msmpeng", "nissrv", "mpdefendercoreservice",
+            "smartscreen", "sgrmbroker", "audiodg", "wudfhost", "useroobebroker", "systemsettingsbroker", "dataexchangehost",
+            "backgroundtaskhost", "crossdeviceresume", "widgetboard", "msedgewebview2", "credentialuibroker", "consent",
+            "driverpilot",
         };
 
         // Apps that commonly sit in the background and are safe to close. They come back next time you open them.
@@ -82,6 +83,11 @@ namespace DriverPilot.Services
         // Browsers are only suggested when they have no open windows.
         private static readonly HashSet<string> OnlyWhenHidden = new(StringComparer.OrdinalIgnoreCase) { "msedge", "chrome" };
 
+        internal static bool IsProtected(string processName) => Protected.Contains(processName);
+
+        internal static bool IsSuggested(string processName, bool hasWindow) =>
+            Catalog.ContainsKey(processName) && !(OnlyWhenHidden.Contains(processName) && hasWindow);
+
         private static int SessionOf(Process p) { try { return p.SessionId; } catch { return -1; } }
         private static TimeSpan CpuOf(Process p) { try { return p.TotalProcessorTime; } catch { return TimeSpan.Zero; } }
         private static long MemOf(Process p) { try { return p.WorkingSet64; } catch { return 0; } }
@@ -93,10 +99,11 @@ namespace DriverPilot.Services
             {
                 try
                 {
-                    var desc = p.MainModule?.FileVersionInfo.FileDescription;
-                    if (!string.IsNullOrWhiteSpace(desc)) return desc.Trim();
+                    var desc = p.MainModule?.FileVersionInfo.FileDescription?.Trim();
+                    if (!string.IsNullOrEmpty(desc))
+                        return desc.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? desc[..^4] : desc;
                 }
-                catch { }
+                catch { /* access denied for elevated processes; fall back to the process name */ }
             }
             return fallback;
         }
@@ -105,55 +112,80 @@ namespace DriverPilot.Services
         {
             int session = Process.GetCurrentProcess().SessionId;
             var procs = Process.GetProcesses()
-                .Where(p => SessionOf(p) == session && !Protected.Contains(p.ProcessName))
+                .Where(p => SessionOf(p) == session && !IsProtected(p.ProcessName))
                 .ToList();
-
-            // Sample CPU time twice to get a usage figure.
-            var before = procs.ToDictionary(p => p.Id, CpuOf);
-            var sw = Stopwatch.StartNew();
-            Thread.Sleep(800);
-            double wall = sw.Elapsed.TotalMilliseconds * Environment.ProcessorCount;
-
-            var groups = new List<ProcessGroup>();
-            foreach (var g in procs.GroupBy(p => p.ProcessName, StringComparer.OrdinalIgnoreCase))
+            try
             {
-                var list = g.ToList();
-                foreach (var p in list) { try { p.Refresh(); } catch { } }
-                double cpu = list.Sum(p => (CpuOf(p) - before[p.Id]).TotalMilliseconds) / wall * 100;
-                bool hasWindow = list.Any(HasWindowOf);
-                bool suggested = Catalog.ContainsKey(g.Key) && !(OnlyWhenHidden.Contains(g.Key) && hasWindow);
-                groups.Add(new ProcessGroup
+                // Sample CPU time twice to get a usage figure.
+                var before = procs.ToDictionary(p => p.Id, CpuOf);
+                var sw = Stopwatch.StartNew();
+                Thread.Sleep(800);
+                double wall = Math.Max(1, sw.Elapsed.TotalMilliseconds * Environment.ProcessorCount);
+
+                var groups = new List<ProcessGroup>();
+                foreach (var g in procs.GroupBy(p => p.ProcessName, StringComparer.OrdinalIgnoreCase))
                 {
-                    ProcessName = g.Key,
-                    Name = FriendlyName(list, g.Key),
-                    Count = list.Count,
-                    MemoryMb = list.Sum(MemOf) / 1048576.0,
-                    Cpu = Math.Max(0, cpu),
-                    HasWindow = hasWindow,
-                    Suggested = suggested,
-                    Selected = suggested,
-                    Note = suggested ? Catalog[g.Key] : hasWindow ? "Open app. Save your work before closing." : "",
-                });
+                    var list = g.ToList();
+                    foreach (var p in list) { try { p.Refresh(); } catch { } }
+                    double cpu = list.Sum(p => Math.Max(0, (CpuOf(p) - before[p.Id]).TotalMilliseconds)) / wall * 100;
+                    bool hasWindow = list.Any(HasWindowOf);
+                    bool suggested = IsSuggested(g.Key, hasWindow);
+                    groups.Add(new ProcessGroup
+                    {
+                        ProcessName = g.Key,
+                        Name = FriendlyName(list, g.Key),
+                        Count = list.Count,
+                        MemoryMb = list.Sum(MemOf) / 1048576.0,
+                        Cpu = Math.Min(100, cpu),
+                        HasWindow = hasWindow,
+                        Suggested = suggested,
+                        Selected = suggested,
+                        Note = suggested ? Catalog[g.Key] : hasWindow ? "Open app. Save your work before closing." : "",
+                    });
+                }
+                return groups.OrderByDescending(g => g.Suggested).ThenByDescending(g => g.MemoryMb).ToList();
             }
-            foreach (var p in procs) p.Dispose();
-            return groups.OrderByDescending(g => g.Suggested).ThenByDescending(g => g.MemoryMb).ToList();
+            finally
+            {
+                foreach (var p in procs) p.Dispose();
+            }
         }
 
-        /// <summary>Closes every instance of the given process names in the current session.</summary>
+        /// <summary>
+        /// Closes every instance of the given process names in the current session.
+        /// Apps with a window are asked to close first; anything still running after a moment is ended.
+        /// </summary>
         public static (int Ended, int Failed) End(IEnumerable<string> processNames)
         {
             int session = Process.GetCurrentProcess().SessionId, ended = 0, failed = 0;
             foreach (var name in processNames.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                if (Protected.Contains(name)) continue;
-                foreach (var p in Process.GetProcessesByName(name))
+                if (IsProtected(name)) continue;
+                var procs = Process.GetProcessesByName(name).Where(p => SessionOf(p) == session).ToList();
+                try
                 {
-                    using (p)
+                    foreach (var p in procs.Where(HasWindowOf))
                     {
-                        if (SessionOf(p) != session) continue;
-                        try { p.Kill(); ended++; }
-                        catch { failed++; }
+                        try { if (p.CloseMainWindow()) p.WaitForExit(1500); } catch { }
                     }
+                    foreach (var p in procs)
+                    {
+                        try
+                        {
+                            if (!p.HasExited)
+                            {
+                                p.Kill();
+                                p.WaitForExit(3000);
+                            }
+                            ended++;
+                        }
+                        catch (InvalidOperationException) { ended++; } // already gone (e.g. closed with its parent)
+                        catch { failed++; }                            // access denied, usually an elevated process
+                    }
+                }
+                finally
+                {
+                    foreach (var p in procs) p.Dispose();
                 }
             }
             return (ended, failed);

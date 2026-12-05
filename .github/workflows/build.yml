@@ -1,0 +1,39 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        run: dotnet build DriverPilot.sln -c Release
+
+      - name: Test
+        # The Windows Update search needs a real internet connection and takes a while, so it's left out here.
+        run: dotnet test DriverPilot.sln -c Release --no-build --filter "Category!=Online"
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          foreach ($rid in 'win-x64', 'win-arm64', 'win-x86') {
+            dotnet publish src/DriverPilot/DriverPilot.csproj -c Release -r $rid --self-contained true `
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+              -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "publish/$rid"
+            Rename-Item "publish/$rid/DriverPilot.exe" "DriverPilot-$rid.exe"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DriverPilot
+          path: publish/*/DriverPilot-*.exe

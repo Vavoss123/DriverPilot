@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -23,7 +24,7 @@ namespace DriverPilot.Services
 
         private static long _idle, _kernel, _user;
 
-        /// <summary>CPU usage since the previous call, 0-100.</summary>
+        /// <summary>CPU usage since the previous call, 0-100. The first call returns 0.</summary>
         public static double CpuPercent()
         {
             if (!GetSystemTimes(out var idle, out var kernel, out var user)) return 0;
@@ -60,7 +61,7 @@ namespace DriverPilot.Services
             string[] units = { "B", "KB", "MB", "GB", "TB" };
             int i = 0;
             while (bytes >= 1024 && i < units.Length - 1) { bytes /= 1024; i++; }
-            return $"{bytes:0.#} {units[i]}";
+            return bytes.ToString("0.#", CultureInfo.CurrentCulture) + " " + units[i];
         }
     }
 }

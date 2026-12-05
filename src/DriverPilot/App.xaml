@@ -41,6 +41,12 @@
                 </Setter>
             </Style>
 
+            <!-- One-click checkbox for grid rows (the built-in checkbox column needs two clicks) -->
+            <DataTemplate x:Key="SelectCell">
+                <CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="0" Padding="0"/>
+            </DataTemplate>
+
             <Style x:Key="CellText" TargetType="TextBlock">
                 <Setter Property="VerticalAlignment" Value="Center"/>
                 <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
