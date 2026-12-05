@@ -1,0 +1,138 @@
+<Window x:Class="DriverPilot.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DriverPilot" Width="1040" Height="680" MinWidth="820" MinHeight="520"
+        Background="#F5F6F8" FontFamily="Segoe UI" FontSize="13"
+        WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <!-- Header -->
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="24,16">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="CheckButton" Content="Check for updates" Style="{StaticResource PrimaryButton}" Click="CheckButton_Click"/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="DriverPilot" FontSize="22" FontWeight="Bold" Foreground="#111827"/>
+                    <TextBlock x:Name="HeaderStatus" Text="Scanning your hardware…" Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,8">
+            <DockPanel>
+                <ProgressBar x:Name="Busy" DockPanel.Dock="Right" Width="140" Height="6" IsIndeterminate="True" Visibility="Collapsed"/>
+                <TextBlock x:Name="StatusText" Text="Ready" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <TabControl x:Name="Tabs" Margin="16" BorderThickness="0" Background="Transparent">
+            <!-- Overview -->
+            <TabItem Header="  My PC  " Padding="10,6">
+                <DockPanel Margin="0,12,0,0">
+                    <WrapPanel x:Name="VendorLinks" DockPanel.Dock="Bottom" Margin="0,12,0,0"/>
+                    <ItemsControl x:Name="HardwareList">
+                        <ItemsControl.Template>
+                            <ControlTemplate>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" VerticalAlignment="Top"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,10,10">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Category}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" FontSize="11"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="#111827" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" ToolTip="{Binding Name}"/>
+                                        <TextBlock Text="{Binding Details}" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Updates -->
+            <TabItem x:Name="UpdatesTab" Header="  Driver updates  " Padding="10,6">
+                <DockPanel Margin="0,12,0,0">
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <Button x:Name="InstallButton" DockPanel.Dock="Right" Content="Install selected" Style="{StaticResource PrimaryButton}" Click="InstallButton_Click" IsEnabled="False"/>
+                        <TextBlock x:Name="UpdatesHint" VerticalAlignment="Center" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,16,0"
+                                   Text="Updates come from Windows Update: signed drivers Microsoft has validated for your exact hardware. A restore point is recommended before installing."/>
+                    </DockPanel>
+                    <Grid>
+                        <DataGrid x:Name="UpdatesGrid">
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Binding="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Width="40"/>
+                                <DataGridTextColumn Header="Driver" Binding="{Binding Title}" Width="*" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Type" Binding="{Binding Class}" Width="110" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Maker" Binding="{Binding Manufacturer}" Width="140" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="95" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="80" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="UpdatesEmpty" Text="Click “Check for updates” to search for newer drivers." HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{StaticResource Muted}" FontSize="15" IsHitTestVisible="False"/>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Installed -->
+            <TabItem Header="  Installed drivers  " Padding="10,6">
+                <DockPanel Margin="0,12,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <CheckBox x:Name="OldOnly" DockPanel.Dock="Right" Content="Only show drivers older than 3 years" VerticalAlignment="Center" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                        <TextBox x:Name="SearchBox" Padding="8,5" Margin="0,0,16,0" TextChanged="Filter_Changed" ToolTip="Search devices"/>
+                    </DockPanel>
+                    <DataGrid x:Name="DriversGrid" IsReadOnly="True">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsOld}" Value="True">
+                                        <Setter Property="Foreground" Value="#B45309"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Device" Binding="{Binding Device}" Width="*"/>
+                            <DataGridTextColumn Header="Class" Binding="{Binding Class}" Width="120"/>
+                            <DataGridTextColumn Header="Provider" Binding="{Binding Provider}" Width="150"/>
+                            <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="140"/>
+                            <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="95"/>
+                            <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="70"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Settings -->
+            <TabItem Header="  Settings  " Padding="10,6">
+                <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="24" Margin="0,12,0,0" VerticalAlignment="Top">
+                    <StackPanel>
+                        <CheckBox x:Name="StartWithWindowsBox" Content="Start DriverPilot when I sign in to Windows (runs quietly in the tray)" Margin="0,0,0,12" Click="Settings_Changed"/>
+                        <CheckBox x:Name="TrayBox" Content="Keep running in the system tray when the window is closed" Margin="0,0,0,12" Click="Settings_Changed"/>
+                        <CheckBox x:Name="NotifyBox" Content="Notify me when new driver updates are found" Margin="0,0,0,16" Click="Settings_Changed"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Check for updates every" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="IntervalBox" Width="110" SelectionChanged="Settings_Changed">
+                                <ComboBoxItem Content="1 hour" Tag="1"/>
+                                <ComboBoxItem Content="6 hours" Tag="6"/>
+                                <ComboBoxItem Content="12 hours" Tag="12"/>
+                                <ComboBoxItem Content="24 hours" Tag="24"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock x:Name="AdminNote" Margin="0,20,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>
