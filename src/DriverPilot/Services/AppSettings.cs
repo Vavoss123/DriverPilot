@@ -15,6 +15,11 @@ namespace DriverPilot.Services
         public DateTime? LastCheck { get; set; }
         public List<string> KnownUpdateIds { get; set; } = new();
 
+        // DriverPilot's own updates
+        public bool CheckAppUpdates { get; set; } = true;
+        public DateTime? LastAppUpdateCheck { get; set; }
+        public string? NotifiedAppVersion { get; set; }
+
         private static string FilePath => Path.Combine(UserContext.DataDir, "settings.json");
 
         public static AppSettings Load()

@@ -26,6 +26,7 @@ namespace DriverPilot
             StartWithWindowsBox.IsChecked = AppSettings.StartWithWindows;
             TrayBox.IsChecked = _settings.MinimizeToTray;
             NotifyBox.IsChecked = _settings.Notify;
+            AutoAppUpdateBox.IsChecked = _settings.CheckAppUpdates;
             IntervalBox.SelectedItem = IntervalBox.Items.Cast<ComboBoxItem>()
                 .FirstOrDefault(i => (string)i.Tag == _settings.CheckIntervalHours.ToString()) ?? IntervalBox.Items[1];
             ThemeBox.SelectedItem = ThemeBox.Items.Cast<ComboBoxItem>()
@@ -38,6 +39,7 @@ namespace DriverPilot
             if (_loadingSettings || !IsInitialized) return;
             _settings.MinimizeToTray = TrayBox.IsChecked == true;
             _settings.Notify = NotifyBox.IsChecked == true;
+            _settings.CheckAppUpdates = AutoAppUpdateBox.IsChecked == true;
             if (IntervalBox.SelectedItem is ComboBoxItem item && int.TryParse((string)item.Tag, out int hours))
                 _settings.CheckIntervalHours = hours;
             _settings.Save();

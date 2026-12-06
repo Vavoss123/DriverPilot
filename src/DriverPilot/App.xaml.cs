@@ -31,11 +31,18 @@ namespace DriverPilot
             var options = StartupOptions.Parse(e.Args);
             UserContext.ActAs(options.AsUser);
 
-            if (!AcquireSingleInstance(waitForPrevious: options.Elevated))
+            // After a restart-as-admin or an update, the previous copy is still closing: wait for it.
+            if (!AcquireSingleInstance(waitForPrevious: options.Elevated || options.Updated))
             {
                 Shutdown();
                 return;
             }
+
+            Task.Run(async () =>
+            {
+                // The previous version's exe stays locked for a moment after it exits.
+                for (int i = 0; i < 5; i++) { Services.UpdateService.CleanUpOldVersions(); await Task.Delay(3000); }
+            });
 
             var window = new MainWindow(options);
             ListenForShowRequests(window);

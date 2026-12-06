@@ -13,7 +13,7 @@
     <RootNamespace>DriverPilot</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <Product>DriverPilot</Product>
     <Company>Vavoss123</Company>
     <Description>PC specs, driver updates and Windows optimizer</Description>

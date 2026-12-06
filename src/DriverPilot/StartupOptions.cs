@@ -3,8 +3,11 @@ using System.Linq;
 
 namespace DriverPilot
 {
-    /// <summary>Command-line switches. --minimized is used by "start with Windows", the rest by the restart-as-admin flow.</summary>
-    public record StartupOptions(bool Minimized, bool Elevated, string? Page, string? AsUser)
+    /// <summary>
+    /// Command-line switches. --minimized is used by "start with Windows", --updated by the self-updater,
+    /// the rest by the restart-as-admin flow.
+    /// </summary>
+    public record StartupOptions(bool Minimized, bool Elevated, string? Page, string? AsUser, bool Updated = false)
     {
         public static StartupOptions Parse(string[] args)
         {
@@ -15,7 +18,7 @@ namespace DriverPilot
             }
             bool Flag(string name) => args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
 
-            return new StartupOptions(Flag("--minimized"), Flag("--elevated"), Value("--page"), Value("--as-user"));
+            return new StartupOptions(Flag("--minimized"), Flag("--elevated"), Value("--page"), Value("--as-user"), Flag("--updated"));
         }
     }
 }

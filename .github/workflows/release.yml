@@ -1,0 +1,79 @@
+name: Release
+
+# Push a tag like v2.3.0 and this builds the three exes and publishes them as a GitHub release.
+# The release notes are the matching "## 2.3.0" section of CHANGELOG.md.
+# Copies of DriverPilot already out there will see the new release and offer to update.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test
+        run: dotnet test DriverPilot.sln -c Release --filter "Category!=Online"
+
+      - name: Build the exes
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $builds = [ordered]@{ 'win-x64' = 'DriverPilot.exe'; 'win-arm64' = 'DriverPilot-arm64.exe'; 'win-x86' = 'DriverPilot-x86.exe' }
+          New-Item -ItemType Directory -Force release | Out-Null
+          foreach ($rid in $builds.Keys) {
+            dotnet publish src/DriverPilot/DriverPilot.csproj -c Release -r $rid --self-contained true `
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+              -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=$version -o "publish/$rid"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            Copy-Item "publish/$rid/DriverPilot.exe" "release/$($builds[$rid])"
+          }
+          # The app checks its download against this file before it updates itself.
+          Get-ChildItem release -Filter *.exe | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content release/checksums.txt -Encoding ascii
+          Get-Content release/checksums.txt
+
+      - name: Write release notes
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $notes = @()
+          $inSection = $false
+          foreach ($line in Get-Content CHANGELOG.md) {
+            if ($line -match '^## ') {
+              if ($inSection) { break }
+              $inSection = $line -match "^##\s+v?$([regex]::Escape($version))(\s|$)"
+              continue
+            }
+            if ($inSection) { $notes += $line }
+          }
+          if ($notes.Count -eq 0) { $notes = @("DriverPilot $version") }
+          $notes += ''
+          $notes += '### Which file do I need?'
+          $notes += '- `DriverPilot.exe` for pretty much every PC (64-bit Intel/AMD)'
+          $notes += '- `DriverPilot-arm64.exe` for ARM laptops (Snapdragon / Copilot+ PCs)'
+          $notes += '- `DriverPilot-x86.exe` for old 32-bit Windows 10'
+          $notes += ''
+          $notes += 'No install needed, just run it. Windows may show "Windows protected your PC" the first time because the exe isn''t signed: click **More info → Run anyway**.'
+          $notes += ''
+          $notes += 'Already using DriverPilot 2.2.0 or newer? It will offer to update itself.'
+          $notes | Set-Content release-notes.md -Encoding utf8
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          gh release create "${{ github.ref_name }}" (Get-ChildItem release).FullName --title "DriverPilot $version" --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { exit 1 }

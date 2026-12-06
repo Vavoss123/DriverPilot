@@ -16,7 +16,7 @@ namespace DriverPilot
 {
     /// <summary>
     /// The main window. Split by page into partial files:
-    /// Dashboard, Drivers, Optimize, Settings and Tray.
+    /// Dashboard, Drivers, Optimize, Settings, Tray and AppUpdate.
     /// </summary>
     public partial class MainWindow : FluentWindow
     {
@@ -37,11 +37,17 @@ namespace DriverPilot
             ShowAdminState();
             AboutText.Text = $"DriverPilot {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
             Nav.SelectedIndex = PageIndex(options.Page);
+            _justUpdated = options.Updated;
+            ShowAppUpdateState();
             AppSettings.RepairStartupEntry();
 
             // Driver checks: looked at every 15 minutes, actually run once the chosen interval has passed
             // (copes with sleep/hibernate better than one long timer).
-            _updateTimer.Tick += async (_, _) => { if (IsCheckDue()) await CheckForUpdatesAsync(userInitiated: false); };
+            _updateTimer.Tick += async (_, _) =>
+            {
+                if (IsAppUpdateCheckDue()) await CheckAppUpdateAsync(userInitiated: false);
+                if (IsCheckDue()) await CheckForUpdatesAsync(userInitiated: false);
+            };
             _updateTimer.Start();
             _statsTimer.Tick += (_, _) => { if (IsVisible) UpdateStats(); };
             _statsTimer.Start();
@@ -61,8 +67,16 @@ namespace DriverPilot
             await Safe("Reading startup apps", RefreshStartupAsync);
             await Safe("Looking at running apps", RefreshProcessesAsync);
             await Safe("Scanning for junk files", ScanJunkAsync);
-            SetBusy(false, UserContext.TargetSid != null ? "Running as administrator on behalf of your account." : "Ready");
+            SetBusy(false, _justUpdated ? $"Updated to DriverPilot {UpdateService.Current}."
+                         : UserContext.TargetSid != null ? "Running as administrator on behalf of your account." : "Ready");
             UpdateHealth();
+
+            if (_justUpdated)
+            {
+                _settings.LastAppUpdateCheck = DateTime.Now;
+                ShowAppUpdateState("Updated! You're on the latest version.");
+            }
+            else if (IsAppUpdateCheckDue()) await CheckAppUpdateAsync(userInitiated: false);
 
             if (checkNow || IsCheckDue()) await CheckForUpdatesAsync(userInitiated: false);
         }

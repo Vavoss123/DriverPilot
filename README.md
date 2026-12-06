@@ -37,6 +37,12 @@ Not sure? Settings → System → About → "System type" tells you.
 
 Windows will probably show a blue "Windows protected your PC" screen the first time since the exe isn't signed. Click **More info → Run anyway**.
 
+## Updates
+
+From 2.2.0 on, DriverPilot keeps itself up to date. Once a day it looks at the Releases page here, and if there's a newer version you'll see **Update available** in the sidebar. One click downloads it, checks it against the release's checksums and restarts on the new version. Your settings and tweaks stay as they are. It never updates without asking, and you can turn the daily check off in Settings.
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+
 ## Will it run on my PC?
 
 | | |
@@ -75,6 +81,18 @@ To build the single-file exe (swap `win-x64` for `win-arm64` or `win-x86` for th
 ```
 dotnet publish src/DriverPilot -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
 ```
+
+### Making a release
+
+1. Add a section for the new version at the top of `CHANGELOG.md` (e.g. `## 2.3.0`) and bump `<Version>` in `src/DriverPilot/DriverPilot.csproj`.
+2. Commit, then tag and push:
+
+```
+git tag v2.3.0
+git push origin main v2.3.0
+```
+
+GitHub Actions runs the tests, builds the three exes and a `checksums.txt`, and publishes the release with the changelog section as the notes. Everyone running DriverPilot gets offered the update within a day.
 
 The code is split into `Core` (registry, user/elevation and process helpers), `Services` (one per feature, no UI code) and the window, which is split into one file per page.
 
